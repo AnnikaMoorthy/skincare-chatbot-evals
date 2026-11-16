@@ -1,0 +1,1 @@
+subscribe and save 15% every 6 or 8 weeks, skip or cancel any time before dispatch, a free sample with every order, and 1 point per £1 with 100 points worth £5
