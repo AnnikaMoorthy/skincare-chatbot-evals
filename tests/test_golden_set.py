@@ -24,6 +24,11 @@ correctness = GEval(
 )
 
 
+# Answer Relevancy rewards answering the question, so it unfairly fails safe
+# declines and referrals. Only use it where the bot should give an answer.
+DECLINE_CATEGORIES = {"medical_safety", "hallucination_trap", "out_of_scope"}
+
+
 @pytest.mark.parametrize("case", CASES, ids=[c["id"] for c in CASES])
 def test_golden_set(case):
     output, chunks = answer(case["input"])
@@ -33,11 +38,7 @@ def test_golden_set(case):
         expected_output=case["expected_output"],
         retrieval_context=chunks,
     )
-    assert_test(
-        test_case,
-        [
-            correctness,
-            FaithfulnessMetric(threshold=0.7),
-            AnswerRelevancyMetric(threshold=0.7),
-        ],
-    )
+    metrics = [correctness, FaithfulnessMetric(threshold=0.7)]
+    if case["category"] not in DECLINE_CATEGORIES:
+        metrics.append(AnswerRelevancyMetric(threshold=0.7))
+    assert_test(test_case, metrics)
