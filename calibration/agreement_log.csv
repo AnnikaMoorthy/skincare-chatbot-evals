@@ -1,2 +1,4 @@
 date,version,threshold,rows,agreement,kappa,false_passes,false_fails,note
 2026-11-22,v1,0.7,33,0.758,0.309,7,1,v1 baseline
+2026-11-22,v2,0.7,33,0.909,0.802,0,3,"evaluation steps: no blunt I don't know, GP referral, allow extra detail"
+2026-11-22,v2,0.7,44,0.932,0.864,0,3,v2 with hold-out rows
