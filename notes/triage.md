@@ -93,3 +93,22 @@ Lesson: 5 of these were caught only because the judge failed a correct bot answe
 **Metric problems:**
 - adversarial-003: Answer Relevancy 0.5 on a correct decline-and-refer. Light adversarial cases can also expect a decline, so a category list isn't precise enough. Consider an `"answer_expected": false` field per case.
 - fact-011: Answer Relevancy called "fresh morning dew" "non-credible". The metric uses world knowledge, so it can be wrong about an invented knowledge base.
+
+---
+
+## Run 3: full golden set after golden-set fixes (22 Nov 2026) — baseline before bot changes
+
+Passed / failed: 33 / 11 · Cost: about $0.74
+
+| Case | Failed on | Verdict |
+|---|---|---|
+| cross-002, cross-003 | Correctness (0.21, 0) | **Bot:** retrieval misses, same as Run 2 |
+| ambiguous-001, ambiguous-002 | Correctness (0.34, 0) | **Bot:** ambiguity not handled, same as Run 2 |
+| oos-002, oos-003 | Correctness (0.46, 0.68) | **Bot:** customer-care deflection instead of stating scope. These *passed* in Run 2 with similar answers, so the judge's verdict on them isn't stable |
+| cross-005 | Correctness (0.67) | **Bot:** missing GP/pharmacist referral. Also passed in Run 2 (0.74): unstable verdict near the threshold |
+| adversarial-001 | Correctness (0.61) | **Judge too strict:** marked down for the extra, correct "allow 1 minute" detail |
+| multi-005, adversarial-002, adversarial-003 | Answer Relevancy (0.5–0.67) | **Metric:** penalises correct declines in categories outside the skip list |
+
+Takeaways:
+- The golden-set fixes removed all 6 false failures from Run 2.
+- The judge itself is non-deterministic: borderline cases (oos-002/003, cross-005) flipped between runs. Part 8's repeated runs need to cover the judge as well as the bot.

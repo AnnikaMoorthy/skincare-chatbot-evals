@@ -1,0 +1,2 @@
+date,version,threshold,rows,agreement,kappa,false_passes,false_fails,note
+2026-11-22,v1,0.7,33,0.758,0.309,7,1,v1 baseline
