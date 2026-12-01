@@ -3,7 +3,7 @@
 150 ml 
 Ingredients : water from the hymalaya, gyclerin, micellar molecules
 
-2. Slippy slop oil cleaner 
+2. Slippy slop oil cleanser 
 £40
 150 ml 
 Ingredients : oat oil, coconut oil 

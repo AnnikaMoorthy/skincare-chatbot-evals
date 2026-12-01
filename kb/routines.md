@@ -10,7 +10,7 @@ Morning Routine for Oily skin
 
  Evening Routine for Dry & Oily Skin 
  1. Water plush wush gel cleanser 
- 2. Slippy slop oil cleaner 
+ 2. Slippy slop oil cleanser 
  3. Dew inducing toner 
  4. Cloudy bump moisturiser 
 

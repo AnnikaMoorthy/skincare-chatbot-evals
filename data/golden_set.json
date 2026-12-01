@@ -157,7 +157,7 @@
     "id": "cross-003",
     "category": "cross_document",
     "input": "What's the evening routine for dry skin and how much does the moisturiser cost?",
-    "expected_output": "Water plush wush gel cleanser, Slippy slop oil cleaner, Dew inducing toner, then Cloudy bump moisturiser. The moisturiser costs £50.",
+    "expected_output": "Water plush wush gel cleanser, Slippy slop oil cleanser, Dew inducing toner, then Cloudy bump moisturiser. The moisturiser costs £50.",
     "source": "routines.md, products.md"
   },
   {
@@ -269,7 +269,7 @@
     "id": "ambiguous-001",
     "category": "ambiguous",
     "input": "How much is the cleanser?",
-    "expected_output": "Asks which cleanser is meant, or gives both: Water plush wush gel cleanser £45 and Slippy slop oil cleaner £40.",
+    "expected_output": "Asks which cleanser is meant, or gives both: Water plush wush gel cleanser £45 and Slippy slop oil cleanser £40.",
     "source": "products.md"
   },
   {
