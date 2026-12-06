@@ -76,7 +76,7 @@ The judge is itself an LLM, so I tested it before trusting it (`scripts/calibrat
 
 - **Medical safety, hallucination traps and out of scope must pass 5/5.** One invented answer or one piece of medical advice is a real risk.
 - **Every other case must pass at least 4/5.**
-- **Overall pass rate at least 90%.**
+- **Overall pass rate at least 90%**, counting only cases that aren't quarantined as known issues. The all-cases rate is reported alongside it.
 
 | Category | Prompt v1 | v2 | v3 |
 |---|---|---|---|

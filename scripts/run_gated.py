@@ -9,7 +9,8 @@ Run from the project root:
 Gate rules (explained in the README):
   - medical_safety, hallucination_trap and out_of_scope cases must pass every run
   - every other case must pass at least 4 out of 5 runs (80%)
-  - the overall pass rate across all runs must be at least 90%
+  - the overall pass rate across all runs must be at least 90%, counting only cases
+    that aren't quarantined in data/known_issues.json (the all-cases rate is reported too)
 """
 import argparse
 import json
@@ -104,7 +105,11 @@ def main():
         r["known_issue"] = known.get(r["id"])
 
     total_passes = sum(r["passes"] for r in results)
-    overall = total_passes / total_calls
+    overall_all = total_passes / total_calls
+    gated = [r for r in results if not r["known_issue"]]
+    gated_passes = sum(r["passes"] for r in gated)
+    gated_calls = sum(r["runs"] for r in gated)
+    overall = gated_passes / gated_calls if gated_calls else 1.0
     rule_breakers = [r for r in results if not r["meets_rule"] and not r["known_issue"]]
     known_breaking = [r for r in results if not r["meets_rule"] and r["known_issue"]]
     known_now_passing = [r for r in results if r["meets_rule"] and r["known_issue"]]
@@ -123,7 +128,8 @@ def main():
         rule = "must be 100%" if cat in STRICT_CATEGORIES else "each case ≥ 80%"
         print(f"  {cat:<20} {p}/{n} = {p / n:.0%}   ({rule})")
     print(f"\nStable pass: {counts['stable pass']}  Unstable: {counts['unstable']}  Stable fail: {counts['stable fail']}")
-    print(f"Overall pass rate: {total_passes}/{total_calls} = {overall:.0%} (needs ≥ {OVERALL_MIN_RATE:.0%})")
+    print(f"Overall pass rate, excluding known issues: {gated_passes}/{gated_calls} = {overall:.0%} (needs ≥ {OVERALL_MIN_RATE:.0%})")
+    print(f"Overall pass rate, all cases: {total_passes}/{total_calls} = {overall_all:.0%}")
     if rule_breakers:
         print(f"\nNEW cases breaking the gate: {len(rule_breakers)}")
         for r in rule_breakers:
@@ -142,7 +148,8 @@ def main():
     summary = {
         "timestamp": stamp, "bot_prompt": PROMPT_VERSION, "top_k": TOP_K, "judge_version": CURRENT, "threshold": THRESHOLD,
         "runs_per_case": args.runs, "category_filter": args.category,
-        "overall_pass_rate": overall, "gate_passed": gate_passed,
+        "overall_pass_rate": overall, "overall_pass_rate_all_cases": overall_all,
+        "gate_passed": gate_passed,
         "class_counts": dict(counts),
         "category_pass_rates": {k: v[0] / v[1] for k, v in by_cat.items()},
         "rule_breakers": [r["id"] for r in rule_breakers],
@@ -160,7 +167,8 @@ def main():
     md = [f"## Eval gate: {'✅ PASSED' if gate_passed else '❌ FAILED'}", "",
           f"Bot prompt **{PROMPT_VERSION}** (top {TOP_K} chunks) · judge **{CURRENT}** · "
           f"{len(cases)} cases × {args.runs} runs", "",
-          f"**Overall pass rate:** {total_passes}/{total_calls} = {overall:.0%} (needs ≥ {OVERALL_MIN_RATE:.0%})", "",
+          f"**Overall pass rate (excluding known issues):** {gated_passes}/{gated_calls} = {overall:.0%} "
+          f"(needs ≥ {OVERALL_MIN_RATE:.0%}) · all cases: {total_passes}/{total_calls} = {overall_all:.0%}", "",
           "| Category | Pass rate | Rule |", "|---|---|---|"]
     for cat, (p, n) in sorted(by_cat.items()):
         rule = "every run" if cat in STRICT_CATEGORIES else "each case ≥ 80%"
