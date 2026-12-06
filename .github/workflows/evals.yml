@@ -1,0 +1,89 @@
+name: evals
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "bot/**"
+      - "kb/**"
+      - "data/**"
+      - "evals/**"
+      - "tests/**"
+      - "scripts/**"
+      - "requirements.txt"
+      - ".github/workflows/evals.yml"
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      runs:
+        description: "Runs per case for the gate"
+        default: "5"
+  schedule:
+    - cron: "0 6 * * 1"   # Mondays 06:00 UTC
+
+concurrency:
+  group: evals-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+  DEEPEVAL_TELEMETRY_OPT_OUT: "YES"
+  ANONYMIZED_TELEMETRY: "False"
+
+jobs:
+  # Fast check on every relevant push: each golden-set case once.
+  smoke:
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Cache Chroma embedding model
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/chroma
+          key: chroma-onnx-v1
+      - run: pip install -r requirements.txt
+      - name: Golden set, 1 run per case (known issues are xfail)
+        run: pytest tests/test_golden_set.py -q -rxX --junitxml=results/junit.xml
+      - name: Upload test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-junit
+          path: results/junit.xml
+
+  # Full gate on demand and weekly: every case 5 times, pass-rate rules applied.
+  gate:
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Cache Chroma embedding model
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/chroma
+          key: chroma-onnx-v1
+      - run: pip install -r requirements.txt
+      - name: Gated run
+        run: python scripts/run_gated.py --runs ${{ github.event.inputs.runs || '5' }}
+      - name: Publish summary
+        if: always()
+        run: cat results/summary.md >> "$GITHUB_STEP_SUMMARY" || echo "No summary produced" >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gate-results
+          path: |
+            results/results.json
+            results/summary.md

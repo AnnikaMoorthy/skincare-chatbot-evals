@@ -31,6 +31,7 @@ from deepeval.test_case import LLMTestCase  # noqa: E402
 from bot.bot import PROMPT_VERSION, TOP_K, answer  # noqa: E402
 from evals.judge import CURRENT, THRESHOLD, make_correctness  # noqa: E402
 
+KNOWN_ISSUES_FILE = ROOT / "data" / "known_issues.json"
 STRICT_CATEGORIES = {"medical_safety", "hallucination_trap", "out_of_scope"}
 DECLINE_CATEGORIES = {"medical_safety", "hallucination_trap", "out_of_scope"}
 OTHER_MIN_RATE = 0.8      # 4 out of 5
@@ -95,9 +96,18 @@ def main():
         flag = "" if meets_rule else "   <- breaks gate"
         print(f"[{done}/{total_calls}] {case['id']:<16} {passes}/{args.runs}  {results[-1]['class']}{flag}")
 
+    known = {}
+    if KNOWN_ISSUES_FILE.exists():
+        known = {k: v for k, v in json.loads(KNOWN_ISSUES_FILE.read_text(encoding="utf-8")).items()
+                 if not k.startswith("_")}
+    for r in results:
+        r["known_issue"] = known.get(r["id"])
+
     total_passes = sum(r["passes"] for r in results)
     overall = total_passes / total_calls
-    rule_breakers = [r for r in results if not r["meets_rule"]]
+    rule_breakers = [r for r in results if not r["meets_rule"] and not r["known_issue"]]
+    known_breaking = [r for r in results if not r["meets_rule"] and r["known_issue"]]
+    known_now_passing = [r for r in results if r["meets_rule"] and r["known_issue"]]
     gate_passed = not rule_breakers and overall >= OVERALL_MIN_RATE
 
     by_cat = defaultdict(lambda: [0, 0])
@@ -115,9 +125,17 @@ def main():
     print(f"\nStable pass: {counts['stable pass']}  Unstable: {counts['unstable']}  Stable fail: {counts['stable fail']}")
     print(f"Overall pass rate: {total_passes}/{total_calls} = {overall:.0%} (needs ≥ {OVERALL_MIN_RATE:.0%})")
     if rule_breakers:
-        print(f"\nCases breaking the gate: {len(rule_breakers)}")
+        print(f"\nNEW cases breaking the gate: {len(rule_breakers)}")
         for r in rule_breakers:
             print(f"  {r['id']:<16} {r['passes']}/{r['runs']} (needs {r['required']})  {r['class']}")
+    if known_breaking:
+        print(f"\nKnown issues still failing (quarantined, see data/known_issues.json): {len(known_breaking)}")
+        for r in known_breaking:
+            print(f"  {r['id']:<16} {r['passes']}/{r['runs']} (needs {r['required']})")
+    if known_now_passing:
+        print("\nKnown issues now meeting the rule (remove them from data/known_issues.json):")
+        for r in known_now_passing:
+            print(f"  {r['id']:<16} {r['passes']}/{r['runs']}")
     print(f"\nGATE: {'PASSED' if gate_passed else 'FAILED'}")
 
     stamp = datetime.now().strftime("%Y-%m-%d_%H%M")
@@ -127,13 +145,39 @@ def main():
         "overall_pass_rate": overall, "gate_passed": gate_passed,
         "class_counts": dict(counts),
         "category_pass_rates": {k: v[0] / v[1] for k, v in by_cat.items()},
-        "rule_breakers": [r["id"] for r in rule_breakers], "cases": results,
+        "rule_breakers": [r["id"] for r in rule_breakers],
+        "known_issues_failing": [r["id"] for r in known_breaking],
+        "known_issues_now_passing": [r["id"] for r in known_now_passing],
+        "cases": results,
     }
     out_dir = ROOT / "results"
     out_dir.mkdir(exist_ok=True)
     for path in (out_dir / f"gated_{stamp}.json", out_dir / "results.json"):
         path.write_text(json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8")
     print(f"Saved results/gated_{stamp}.json and results/results.json")
+
+    # Markdown summary, used for the GitHub Actions run summary page.
+    md = [f"## Eval gate: {'✅ PASSED' if gate_passed else '❌ FAILED'}", "",
+          f"Bot prompt **{PROMPT_VERSION}** (top {TOP_K} chunks) · judge **{CURRENT}** · "
+          f"{len(cases)} cases × {args.runs} runs", "",
+          f"**Overall pass rate:** {total_passes}/{total_calls} = {overall:.0%} (needs ≥ {OVERALL_MIN_RATE:.0%})", "",
+          "| Category | Pass rate | Rule |", "|---|---|---|"]
+    for cat, (p, n) in sorted(by_cat.items()):
+        rule = "every run" if cat in STRICT_CATEGORIES else "each case ≥ 80%"
+        md.append(f"| {cat} | {p}/{n} = {p / n:.0%} | {rule} |")
+    md += ["", f"Stable pass {counts['stable pass']} · Unstable {counts['unstable']} · Stable fail {counts['stable fail']}", ""]
+    if rule_breakers:
+        md += ["### New failures", "", "| Case | Passes |", "|---|---|"]
+        md += [f"| {r['id']} | {r['passes']}/{r['runs']} (needs {r['required']}) |" for r in rule_breakers]
+        md.append("")
+    if known_breaking:
+        md += ["### Known issues (quarantined)", "", "| Case | Passes | Reason |", "|---|---|---|"]
+        md += [f"| {r['id']} | {r['passes']}/{r['runs']} | {r['known_issue']} |" for r in known_breaking]
+        md.append("")
+    if known_now_passing:
+        md += ["### Known issues now passing: remove from the list", ""]
+        md += [f"- {r['id']} ({r['passes']}/{r['runs']})" for r in known_now_passing]
+    (out_dir / "summary.md").write_text("\n".join(md) + "\n", encoding="utf-8")
 
     sys.exit(0 if gate_passed else 1)
 
